@@ -10,7 +10,6 @@ import org.bukkit.configuration.file.YamlConfiguration;
 
 import net.tfminecraft.tlibs.interfaces.LoaderInterface;
 import net.tfminecraft.recycler.Cache;
-import net.tfminecraft.recycler.Messages;
 import net.tfminecraft.recycler.Recycler;
 
 public final class ConfigLoader implements LoaderInterface {
@@ -125,7 +124,6 @@ public final class ConfigLoader implements LoaderInterface {
                 v -> Cache.effectCancelSoundPitch = v,
                 Cache.effectCancelSound, Cache.effectCancelSoundVolume, Cache.effectCancelSoundPitch);
 
-        Messages.load(new File(Recycler.plugin.getDataFolder(), "messages.yml"));
         return true;
     }
 

@@ -9,6 +9,7 @@ import net.tfminecraft.recycler.manager.*;
 import net.tfminecraft.recycler.model.*;
 import net.tfminecraft.recycler.provider.*;
 import net.tfminecraft.recycler.util.*;
+import net.tfminecraft.tlibs.feedback.MessageType;
 import org.bukkit.*;
 import org.bukkit.entity.*;
 import org.bukkit.event.block.Action;
@@ -128,9 +129,11 @@ class RecyclerManagerTest extends TestSupport {
       guards.when(() -> RecycleGuard.isBlocked(stack)).thenReturn(true);
       manager.onInventoryClick(e);
       verify(escrow, never()).deposit(any(), any(), any(), anyInt(), any());
+      sent.assertSent(player, MessageType.ERROR, "That item can't be placed in the station.");
       guards.when(() -> RecycleGuard.isBlocked(stack)).thenReturn(false);
       when(chain.resolve(stack)).thenReturn(RecycleResult.notHandled());
       manager.onInventoryClick(e);
+      sent.assertSent(player, MessageType.ERROR, "That item can't be recycled here.");
       when(chain.resolve(stack))
           .thenReturn(RecycleResult.of("test", List.of(), new RecycleContext(1, 1, 1)));
       player.getInventory().setItem(0, stack);
@@ -159,10 +162,12 @@ class RecyclerManagerTest extends TestSupport {
         .thenReturn(RecycleResult.of("zero", List.of(), new RecycleContext(1, 1, 1)));
     manager.onInventoryClick(e);
     verify(escrow, never()).consume(any(), any());
+    sent.assertSent(player, MessageType.ERROR, "Recycling this item would return nothing.");
     Cache.blockConfirmWhenZeroYield = false;
     try (var effects = mockStatic(StationCompleteEffects.class)) {
       manager.onInventoryClick(e);
       verify(escrow).consume(token(player).owner(), List.of());
+      sent.assertSent(player, MessageType.SUCCESS, "Recycling complete.");
     }
     open();
     var session = manager.getOrCreateSession(player);
@@ -246,6 +251,7 @@ class RecyclerManagerTest extends TestSupport {
     when(chain.resolve(input)).thenReturn(RecycleResult.of("test",List.of(),new RecycleContext(1,1,1)));
     doThrow(new java.io.IOException("disk")).when(escrow).deposit(any(),any(),any(),anyInt(),any());
     manager.onInventoryClick(event);manager.onInventoryClick(event);
+    sent.assertSent(player,MessageType.ERROR,"Something went wrong while placing your item. Please tell staff before you try again.");
     var ids=org.mockito.ArgumentCaptor.forClass(UUID.class);verify(escrow,times(2)).deposit(any(),any(),any(),anyInt(),ids.capture());
     assertEquals(ids.getAllValues().get(0),ids.getAllValues().get(1));
     doNothing().when(escrow).deposit(any(),any(),any(),anyInt(),any());manager.onInventoryClick(event);
@@ -257,6 +263,7 @@ class RecyclerManagerTest extends TestSupport {
     when(escrow.current(any(),eq(player))).thenReturn(true,false);manager.onInventoryClick(click(10));verify(escrow,never()).returnEscrow(player);
     when(escrow.current(any(),eq(player))).thenReturn(true);doThrow(new java.io.IOException("save")).when(escrow).consume(any(),any());
     manager.onInventoryClick(click(0));assertFalse(manager.getOrCreateSession(player).isConfirmed());
+    sent.assertSent(player,MessageType.ERROR,"Something went wrong and your item was not recycled. It is still stored. Please tell staff.");
     doThrow(new java.io.IOException("queue")).when(escrow).pending(any());
     when(escrow.current(any(),eq(player))).thenReturn(false);
     var close=mock(InventoryCloseEvent.class);when(close.getPlayer()).thenReturn(player);when(close.getInventory()).thenReturn(player.getOpenInventory().getTopInventory());
@@ -268,6 +275,6 @@ class RecyclerManagerTest extends TestSupport {
     var api=mock(net.tfminecraft.tlibs.objects.api.BlockAPI.class,RETURNS_DEEP_STUBS);tlibs.when(net.tfminecraft.tlibs.TLibs::getBlockAPI).thenReturn(api);
     when(api.getChecker().checkBlock(block,Cache.stationBlock)).thenReturn(true);Cache.stationPermission="";
     when(escrow.token(player)).thenThrow(new IllegalArgumentException("living character required"));manager.onStationInteract(event);
-    verify(inventories,never()).openMain(any(),any());assertEquals("living character required",player.nextMessage());
+    verify(inventories,never()).openMain(any(),any());sent.assertSent(player,MessageType.DENIED,"No character | Choose a living character to use this station");
   }
 }

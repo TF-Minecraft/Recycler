@@ -25,9 +25,6 @@ class InventoryManagerTest extends TestSupport {
     when(chain.resolve(input)).thenReturn(RecycleResult.of("scrap",
         List.of(new RecycleOutput("gem", 1, .01)), new RecycleContext(.5, 1, 1)));
     manager.openMain(player, session);
-    when(plugin.getResource("messages.yml"))
-        .thenAnswer(x -> getClass().getResourceAsStream("/messages.yml"));
-    Messages.load(dir.resolve("absent.yml").toFile());
     for (boolean hasLore : List.of(false, true)) {
       when(api.getCreator().getItemFromPath("gem")).thenAnswer(x -> {
         var gem = item(Material.DIAMOND);
@@ -42,8 +39,10 @@ class InventoryManagerTest extends TestSupport {
       var lore = shown.getItemMeta().getLore();
       assertEquals(hasLore ? 4 : 3, lore.size());
       assertEquals("", lore.get(lore.size() - 3));
-      assertEquals("§7Each §fDiamond §7has a §x§f§0§c§7§5§e1% §7chance", lore.get(lore.size() - 2));
-      assertEquals("§7to be recovered §8(up to 1)", lore.getLast());
+      assertEquals("Each Diamond has a 1% chance", ChatColor.stripColor(lore.get(lore.size() - 2)));
+      assertEquals("to be recovered (up to 1)", ChatColor.stripColor(lore.getLast()));
+      // The lines are added to the menu's own copy, never to what the player gets.
+      assertEquals(hasLore, ItemRef.build("gem").getItemMeta().hasLore() && ItemRef.build("gem").getItemMeta().getLore().size() == 1);
     }
   }
 
@@ -68,14 +67,19 @@ class InventoryManagerTest extends TestSupport {
     manager.openMain(player, session);
     var slot = GridLayout.previewSlots().getFirst();
 
-    Messages.load(yaml("one-line.yml", "preview:\n  scrap_chance: \"%item% &#00FF00%chance% %amount%\"").toFile());
+    // A server line from before the shared messages, with the old placeholders and colour codes.
+    yaml("messages.yml", "preview:\n  scrap_chance: \"%item% &#00FF00%chance% %amount%\"");
+    var messages = net.tfminecraft.tlibs.feedback.PluginMessages.load(plugin);
+    when(plugin.getMessages()).thenReturn(messages);
     manager.refreshPreview(player, session, escrow);
     var shown = player.getOpenInventory().getTopInventory().getItem(slot);
     assertEquals(64, shown.getAmount());
     // The name's own %amount% and $1 stay literal; only the template's placeholders are filled.
-    assertEquals(List.of("§x§7§f§7§d§8§0Steel %amount% $1 Ingot §x§0§0§f§f§0§025.5% 70"), shown.getItemMeta().getLore());
+    assertEquals(List.of("Steel %amount% $1 Ingot 25.5% 70"), shown.getItemMeta().getLore().stream().map(ChatColor::stripColor).toList());
+    assertTrue(shown.getItemMeta().getLore().getFirst().contains("§x§7§f§7§d§8§0Steel"), "The name keeps its colour");
 
-    Messages.load(yaml("none.yml", "preview:\n  scrap_chance: []").toFile());
+    yaml("messages.yml", "preview:\n  scrap_chance: []");
+    messages.reload();
     manager.refreshPreview(player, session, escrow);
     assertFalse(player.getOpenInventory().getTopInventory().getItem(slot).getItemMeta().hasLore());
   }
@@ -86,8 +90,8 @@ class InventoryManagerTest extends TestSupport {
     var meta = named.getItemMeta();
     meta.setItemName("§bRuby");
     named.setItemMeta(meta);
-    assertEquals("§bRuby", invoke(InventoryManager.class, "itemName", new Class<?>[] {org.bukkit.inventory.ItemStack.class}, named));
-    assertEquals("§fIron Ingot", invoke(InventoryManager.class, "itemName", new Class<?>[] {org.bukkit.inventory.ItemStack.class}, item(Material.IRON_INGOT)));
+    assertEquals(meta.itemName(), ItemRef.name(named));
+    assertEquals(net.kyori.adventure.text.Component.text("Iron Ingot"), ItemRef.name(item(Material.IRON_INGOT)));
     assertEquals("50%", invoke(InventoryManager.class, "formatChance", new Class<?>[] {double.class}, .5));
     assertEquals("1%", invoke(InventoryManager.class, "formatChance", new Class<?>[] {double.class}, .01));
     assertEquals("7%", invoke(InventoryManager.class, "formatChance", new Class<?>[] {double.class}, .07));
@@ -143,6 +147,8 @@ class InventoryManagerTest extends TestSupport {
     manager.openMain(player, session);
     inv = player.getOpenInventory().getTopInventory();
     assertEquals(Material.EMERALD, inv.getItem(0).getType());
+    assertEquals("Confirm", ChatColor.stripColor(inv.getItem(0).getItemMeta().getDisplayName()));
+    assertEquals("Recycling Station", ChatColor.stripColor(player.getOpenInventory().getTitle()));
     for (int slot : GridLayout.ARROW_SLOTS)
       assertEquals(Material.ARROW, inv.getItem(slot).getType());
   }
@@ -152,6 +158,7 @@ class InventoryManagerTest extends TestSupport {
     var foreign=new RecycleSession(player.getUniqueId(),new net.tfminecraft.recycler.ownership.QueueIdentity.Token(token.owner(),token.session()+1));
     manager.openMain(player,foreign);manager.refreshPreview(player,session,escrow);verifyNoInteractions(escrow);
     manager.openMain(player,session);when(escrow.getEscrow(token.owner())).thenThrow(new java.io.IOException("held"));manager.refreshPreview(player,session,escrow);
+    sent.assertSent(player,net.tfminecraft.tlibs.feedback.MessageType.ERROR,"Your item is stored, but the station can't show it. Please tell staff.");
     assertNull(player.getOpenInventory().getTopInventory().getItem(GridLayout.SLOT_INPUT));
   }
 }

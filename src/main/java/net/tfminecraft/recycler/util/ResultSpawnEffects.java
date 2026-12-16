@@ -1,6 +1,5 @@
 package net.tfminecraft.recycler.util;
 
-import java.util.Locale;
 import java.util.concurrent.ThreadLocalRandom;
 
 import org.bukkit.Location;
@@ -14,6 +13,9 @@ import org.bukkit.util.Vector;
 
 import net.tfminecraft.recycler.Cache;
 import net.tfminecraft.recycler.Recycler;
+import net.tfminecraft.tlibs.feedback.Arg;
+import net.tfminecraft.tlibs.feedback.Message;
+import net.tfminecraft.tlibs.feedback.MessageType;
 
 public final class ResultSpawnEffects {
 
@@ -22,8 +24,6 @@ public final class ResultSpawnEffects {
     /**
      * Spawns the result item above the station block with upward velocity and a crit trail.
      */
-    // Keep the existing legacy text representation, formatting, and exact-string comparisons.
-    @SuppressWarnings("deprecation")
     public static boolean spawnAtStation(Location blockLoc, ItemStack item) {
         if (blockLoc == null || blockLoc.getWorld() == null || item == null || item.getType().isAir()) {
             return false;
@@ -40,8 +40,10 @@ public final class ResultSpawnEffects {
         ThreadLocalRandom rng = ThreadLocalRandom.current();
         Item ent = world.dropItem(pop, item.clone());
         ent.setPickupDelay(0);
-        ent.setCustomName(entityNameFor(item));
-        ent.setCustomNameVisible(true);
+        Message label = Recycler.plugin.getMessages().get("station.result", MessageType.INFO,
+                Arg.text("amount", item.getAmount()), Arg.component("item", ItemRef.name(item)));
+        ent.customName(label.component());
+        ent.setCustomNameVisible(!label.isEmpty());
         kickUp(ent, rng);
         startCritTrail(ent, Cache.resultSpawnTrailTicks, Cache.resultSpawnTrailIntervalTicks);
         return true;
@@ -78,20 +80,5 @@ public final class ResultSpawnEffects {
                 p.getWorld().spawnParticle(Particle.END_ROD, p, 2, 0.04, 0.04, 0.04, 0.01);
             }
         }.runTaskTimer(Recycler.plugin, 0L, interval);
-    }
-
-    private static String entityNameFor(ItemStack item) {
-        return "§f" + item.getAmount() + "x " + displayNameOf(item);
-    }
-
-    // Keep the existing legacy text representation, formatting, and exact-string comparisons.
-    @SuppressWarnings("deprecation")
-    private static String displayNameOf(ItemStack item) {
-        var meta = item.getItemMeta();
-        if (meta != null && meta.hasDisplayName()) {
-            return meta.getDisplayName();
-        }
-        String raw = item.getType().name().toLowerCase(Locale.ROOT).replace('_', ' ');
-        return Character.toUpperCase(raw.charAt(0)) + raw.substring(1);
     }
 }

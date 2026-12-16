@@ -9,19 +9,22 @@ import java.util.*;
 import net.tfminecraft.recycler.command.*;
 import net.tfminecraft.recycler.manager.*;
 import net.tfminecraft.recycler.ownership.ReturnStore;
+import net.tfminecraft.tlibs.feedback.MessageType;
 import org.bukkit.*;
 import org.bukkit.command.*;
 import org.junit.jupiter.api.Test;
 import org.mockbukkit.mockbukkit.MockBukkit;
 
 class LifecycleCommandsTest extends TestSupport {
+  private static final String OFFLINE = "%s is offline. Their items are returned once the living character that owns them is played.";
+
   @Test
   void commandsEnforcePermissionsReloadListAndReturnEscrow() {
     var commands = new CommandManager();
     var sender = mock(CommandSender.class);
     var command = mock(Command.class);
     assertTrue(commands.onCommand(sender, command, "recycler", new String[] {}));
-    verify(sender).sendMessage("§cNo permission.");
+    sent.assertSent(sender, MessageType.ERROR, "You don't have permission to do that.");
     assertTrue(commands.onTabComplete(sender, command, "recycler", new String[] {""}).isEmpty());
     when(sender.hasPermission("recycler.admin")).thenReturn(true);
     for (String[] args :
@@ -35,6 +38,9 @@ class LifecycleCommandsTest extends TestSupport {
     when(plugin.reloadAll()).thenReturn(true);
     commands.onCommand(sender, command, "r", new String[] {"reload"});
     verify(plugin, times(2)).reloadAll();
+    sent.assertSent(sender, MessageType.USAGE, "/recycler reload\n/recycler escrow list\n/recycler escrow return <player>");
+    sent.assertSent(sender, MessageType.STAFF, "Reload failed. Check the console.");
+    sent.assertSent(sender, MessageType.STAFF, "Settings reloaded.");
     var escrow = mock(EscrowManager.class);
     when(plugin.getEscrowManager()).thenReturn(escrow);
     var player = server.addPlayer("Alice");
@@ -48,7 +54,7 @@ class LifecycleCommandsTest extends TestSupport {
       bukkit.when(() -> Bukkit.getOfflinePlayer(offline.getUniqueId())).thenReturn(nameless);
       when(escrow.describeQueues()).thenReturn(List.of("captured owner / operation (held)"));
       commands.onCommand(sender, command, "r", new String[] {"escrow", "list"});
-      verify(sender).sendMessage(contains("captured owner"));
+      sent.assertSent(sender, MessageType.LIST, "■ captured owner / operation (held)");
       commands.onCommand(sender, command, "r", new String[] {"escrow", "return", "missing"});
     }
     commands.onCommand(sender, command, "r", new String[] {"escrow", "return", "Alice"});
@@ -61,7 +67,7 @@ class LifecycleCommandsTest extends TestSupport {
     commands.onCommand(sender, command, "r", new String[] {"escrow", "return", "missing"});
     player.disconnect();
     commands.onCommand(sender, command, "r", new String[] {"escrow", "return", "Alice"});
-    verify(sender).sendMessage(contains("Player offline."));
+    sent.assertSent(sender, MessageType.STAFF, OFFLINE.formatted("Alice"));
   }
 
   @Test
@@ -131,7 +137,7 @@ class LifecycleCommandsTest extends TestSupport {
       bukkit.verify(() -> Bukkit.getOfflinePlayer(any(UUID.class)), never());
       queues.verify(() -> ReturnStore.read(any(Path.class)), never());
       commands.onCommand(sender, null, "recycler", new String[]{"escrow", "return", "Alice"});
-      verify(sender).sendMessage(contains("Player offline. Pending return file exists for §fAlice"));
+      sent.assertSent(sender, MessageType.STAFF, OFFLINE.formatted("Alice"));
       when(sender.hasPermission("recycler.admin")).thenReturn(false);
       assertTrue(commands.onTabComplete(sender, null, "recycler", new String[]{"escrow", "return", ""}).isEmpty());
       when(sender.hasPermission("recycler.admin")).thenReturn(true);
@@ -186,7 +192,7 @@ class LifecycleCommandsTest extends TestSupport {
     var afterLogout = commands.onTabComplete(sender, null, "recycler", args);
     assertEquals("NewName", Bukkit.getOfflinePlayer(player.getUniqueId()).getName());
     commands.onCommand(sender, null, "recycler", new String[]{"escrow", "return", "NewName"});
-    verify(sender).sendMessage(contains("Player offline. Pending return file exists for §fNewName"));
+    sent.assertSent(sender, MessageType.STAFF, OFFLINE.formatted("NewName"));
     assertArrayEquals(before, Files.readAllBytes(file));
     verify(store, never()).allFiles();
     assertAll(
@@ -359,7 +365,11 @@ class LifecycleCommandsTest extends TestSupport {
     assertInstanceOf(CommandManager.class, loaded.getCommand("recycler").getExecutor());
     assertTrue(Arrays.stream(org.bukkit.event.player.PlayerJoinEvent.getHandlerList().getRegisteredListeners())
         .anyMatch(listener -> listener.getPlugin() == loaded && listener.getListener() == loaded.getCommand("recycler").getExecutor()));
+    Path live = loaded.getDataFolder().toPath().resolve("messages.yml");
+    assertTrue(Files.readString(live).lines().allMatch(line -> line.startsWith("#")), "The server file only holds its own changes");
+    Files.writeString(live, "station:\n  recycled: '&aDone'\n");
     assertTrue(loaded.reloadAll());
+    assertEquals("Done", loaded.getMessages().get("station.recycled", MessageType.SUCCESS).plain());
     server.getScheduler().performTicks(2);
     var store = spy(loaded.getEscrowManager().store());
     var field = EscrowManager.class.getDeclaredField("store");

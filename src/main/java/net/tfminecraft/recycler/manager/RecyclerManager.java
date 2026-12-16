@@ -27,8 +27,8 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.scheduler.BukkitRunnable;
 
 import net.tfminecraft.tlibs.TLibs;
+import net.tfminecraft.tlibs.feedback.MessageType;
 import net.tfminecraft.recycler.Cache;
-import net.tfminecraft.recycler.Messages;
 import net.tfminecraft.recycler.Recycler;
 import net.tfminecraft.recycler.gui.RecyclerGuiHolder;
 import net.tfminecraft.recycler.event.RecycleCompleteEvent;
@@ -91,7 +91,7 @@ public final class RecyclerManager implements Listener {
         event.setCancelled(true);
         RecycleSession session;
         try { session = getOrCreateSession(player); }
-        catch (IllegalArgumentException ex) { player.sendMessage(ex.getMessage()); return; }
+        catch (IllegalArgumentException ex) { Recycler.plugin.getMessages().send(player, "station.no_character", MessageType.DENIED); return; }
         session.setStationLocation(block.getLocation());
         inventoryManager.openMain(player, session);
     }
@@ -212,7 +212,7 @@ public final class RecyclerManager implements Listener {
             return;
         }
         if (Cache.blockConfirmWhenZeroYield && !result.hasYield()) {
-            player.sendMessage(Messages.get("station.zero_yield"));
+            Recycler.plugin.getMessages().send(player, "station.zero_yield", MessageType.ERROR);
             StationEffects.playInputReject(player);
             return;
         }
@@ -236,7 +236,7 @@ public final class RecyclerManager implements Listener {
             List<RecycleOutput> outputLines, List<ItemStack> outputs, Location stationLoc) {
         if (!escrowManager.current(session.getToken(), player)) return;
         try { escrowManager.consume(session.getToken().owner(), outputs); }
-        catch (IOException ex) { failure(ex); player.sendMessage("Recycler storage needs recovery; input was retained."); return; }
+        catch (IOException ex) { failure(ex); Recycler.plugin.getMessages().send(player, "storage.not_recycled", MessageType.ERROR); return; }
         session.setConfirmed(true);
         sessions.remove(id);
         player.closeInventory();
@@ -244,7 +244,7 @@ public final class RecyclerManager implements Listener {
                 new RecycleCompleteEvent(player, input, providerId, outputLines, stationLoc));
         StationCompleteEffects.play(player, stationLoc);
         spawnOutputsStaggered(stationLoc, outputs);
-        player.sendMessage(Messages.get("station.recycled"));
+        Recycler.plugin.getMessages().send(player, "station.recycled", MessageType.SUCCESS);
     }
 
     private void spawnOutputsStaggered(Location stationLoc, List<ItemStack> outputs) {
@@ -272,21 +272,21 @@ public final class RecyclerManager implements Listener {
         ItemStack stack = event.getCurrentItem();
 
         if (RecycleGuard.isBlocked(stack)) {
-            player.sendMessage(Messages.get("station.blocked"));
+            Recycler.plugin.getMessages().send(player, "station.blocked", MessageType.ERROR);
             StationEffects.playInputReject(player);
             return;
         }
 
         RecycleResult result = providerChain.resolve(stack);
         if (!result.isHandled()) {
-            player.sendMessage(Messages.get("station.not_recyclable"));
+            Recycler.plugin.getMessages().send(player, "station.not_recyclable", MessageType.ERROR);
             StationEffects.playInputReject(player);
             return;
         }
 
         ItemStack deposit = stack.clone();
         try { escrowManager.deposit(player, session.getToken(), deposit, event.getSlot(), session.depositId()); session.deposited(); }
-        catch (IOException | RuntimeException ex) { failure(ex); player.sendMessage("Recycler storage needs recovery; inspect retained item intent."); return; }
+        catch (IOException | RuntimeException ex) { failure(ex); Recycler.plugin.getMessages().send(player, "storage.not_placed", MessageType.ERROR); return; }
         inventoryManager.refreshPreview(player, session, escrowManager);
         StationEffects.playInputAccept(player);
         StationEffects.playPreviewRefresh(player);

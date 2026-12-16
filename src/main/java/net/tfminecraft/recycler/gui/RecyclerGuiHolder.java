@@ -8,8 +8,6 @@ import org.bukkit.inventory.InventoryHolder;
  */
 public final class RecyclerGuiHolder implements InventoryHolder {
 
-    public static final String TITLE = "§8Recycling Station";
-
     private Inventory inventory;
     private final net.tfminecraft.recycler.ownership.QueueIdentity.Token token;
 

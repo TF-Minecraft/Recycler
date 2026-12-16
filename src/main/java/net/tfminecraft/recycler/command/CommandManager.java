@@ -21,9 +21,12 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
 
-import net.tfminecraft.recycler.Messages;
 import net.tfminecraft.recycler.Recycler;
 import net.tfminecraft.recycler.manager.EscrowManager;
+import net.tfminecraft.tlibs.feedback.Arg;
+import net.tfminecraft.tlibs.feedback.MessageType;
+import net.tfminecraft.tlibs.feedback.PluginMessages;
+import net.tfminecraft.tlibs.feedback.SharedText;
 
 public final class CommandManager implements CommandExecutor, TabCompleter, Listener {
 
@@ -64,43 +67,44 @@ public final class CommandManager implements CommandExecutor, TabCompleter, List
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        PluginMessages messages = Recycler.plugin.getMessages();
         if (!sender.hasPermission("recycler.admin")) {
-            sender.sendMessage("§cNo permission.");
+            messages.shared(SharedText.NO_PERMISSION).send(sender);
             return true;
         }
         if (args.length == 0) {
-            sender.sendMessage("§e/recycler reload");
-            sender.sendMessage("§e/recycler escrow list");
-            sender.sendMessage("§e/recycler escrow return <player>");
+            messages.send(sender, "command.usage", MessageType.USAGE);
             return true;
         }
         if ("reload".equalsIgnoreCase(args[0])) {
             boolean ok = Recycler.plugin.reloadAll();
-            sender.sendMessage(ok ? Messages.get("reload.success") : Messages.get("reload.failed"));
+            messages.send(sender, ok ? "reload.success" : "reload.failed", MessageType.STAFF);
             return true;
         }
         if ("escrow".equalsIgnoreCase(args[0])) {
             return handleEscrow(sender, args);
         }
-        sender.sendMessage("§cUnknown subcommand. Use §e/reload §cor §eescrow");
+        messages.send(sender, "command.unknown", MessageType.STAFF);
         return true;
     }
 
     private boolean handleEscrow(CommandSender sender, String[] args) {
+        PluginMessages messages = Recycler.plugin.getMessages();
         EscrowManager escrow = Recycler.plugin.getEscrowManager();
         if (args.length < 2) {
-            sender.sendMessage("§e/recycler escrow list");
-            sender.sendMessage("§e/recycler escrow return <player>");
+            messages.send(sender, "command.escrow_usage", MessageType.USAGE);
             return true;
         }
         if ("list".equalsIgnoreCase(args[1])) {
-            sender.sendMessage("§6Recycler character queues:");
-            for (String row : escrow.describeQueues()) sender.sendMessage("§8- §f" + row);
+            messages.send(sender, "command.queues", MessageType.STAFF);
+            for (String row : escrow.describeQueues()) {
+                messages.send(sender, "command.queue", MessageType.LIST, Arg.text("queue", row));
+            }
             return true;
         }
         if ("return".equalsIgnoreCase(args[1])) {
             if (args.length < 3) {
-                sender.sendMessage("§cUsage: /recycler escrow return <player>");
+                messages.send(sender, "command.return_usage", MessageType.USAGE);
                 return true;
             }
             String targetName = args[2];
@@ -109,25 +113,21 @@ public final class CommandManager implements CommandExecutor, TabCompleter, List
                 boolean hadEscrow = escrow.hasEscrow(online.getUniqueId());
                 boolean hadPending = escrow.hasPending(online.getUniqueId());
                 escrow.adminReturn(online);
-                if (hadEscrow || hadPending) {
-                    sender.sendMessage("§aRequested return for the current character of §f" + online.getName() + "§a. Full inventory or held intents remain queued.");
-                } else {
-                    sender.sendMessage("§7No escrow or pending return for §f" + online.getName() + "§7.");
-                }
+                messages.send(sender, hadEscrow || hadPending ? "command.return_requested" : "command.return_nothing",
+                        MessageType.STAFF, Arg.text("player", online.getName()));
                 return true;
             }
             for (UUID id : escrow.listPendingPlayerIds()) {
                 OfflinePlayer offline = Bukkit.getOfflinePlayer(id);
                 if (offline.getName() != null && offline.getName().equalsIgnoreCase(targetName)) {
-                    sender.sendMessage("§7Player offline. Pending return file exists for §f" + offline.getName()
-                            + "§7 - will deliver when its owning living character starts playing.");
+                    messages.send(sender, "command.return_offline", MessageType.STAFF, Arg.text("player", offline.getName()));
                     return true;
                 }
             }
-            sender.sendMessage("§cNo online player or pending return found for §f" + targetName + "§c.");
+            messages.send(sender, "command.return_unknown", MessageType.STAFF, Arg.text("player", targetName));
             return true;
         }
-        sender.sendMessage("§cUnknown escrow subcommand. Use §elist §cor §ereturn");
+        messages.send(sender, "command.escrow_unknown", MessageType.STAFF);
         return true;
     }
 

@@ -39,7 +39,7 @@ class EffectsTest extends TestSupport {
     Cache.resultSpawnTrailIntervalTicks = 0;
     assertTrue(ResultSpawnEffects.spawnAtStation(loc, item(Material.DIAMOND)));
     server.getScheduler().performTicks(4);
-    verify(entity).setCustomName("§f1x Diamond");
+    verify(entity).customName(argThat(name -> "1x Diamond".equals(visible(name))));
     verify(entity).setCustomNameVisible(true);
     var noMeta = mock(org.bukkit.inventory.ItemStack.class);
     when(noMeta.getType()).thenReturn(Material.STONE);
@@ -53,11 +53,20 @@ class EffectsTest extends TestSupport {
     assertTrue(ResultSpawnEffects.spawnAtStation(loc, named));
     when(entity.isDead()).thenReturn(true);
     server.getScheduler().performTicks(1);
-    verify(entity).setCustomName("§f1x Metal");
+    verify(entity).customName(argThat(name -> "1x Metal".equals(visible(name))));
+    yaml("messages.yml", "station:\n  result: ''");
+    var silenced = net.tfminecraft.tlibs.feedback.PluginMessages.load(plugin);
+    when(plugin.getMessages()).thenReturn(silenced);
+    ResultSpawnEffects.spawnAtStation(loc, named);
+    verify(entity).setCustomNameVisible(false);
     when(entity.isDead()).thenReturn(false);
     when(entity.isValid()).thenReturn(false);
     ResultSpawnEffects.spawnAtStation(loc, named);
     server.getScheduler().performTicks(1);
+  }
+
+  private static String visible(net.kyori.adventure.text.Component text) {
+    return net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(text);
   }
 
   @Test
