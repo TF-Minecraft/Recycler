@@ -1,12 +1,14 @@
 package net.tfminecraft.recycler.util;
 
 import java.util.Collections;
+import java.util.Locale;
 
 import org.bukkit.Material;
 import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
+import net.kyori.adventure.text.Component;
 import net.tfminecraft.tlibs.TLibs;
 
 /**
@@ -42,6 +44,22 @@ public final class ItemRef {
         } catch (Exception ex) {
             return null;
         }
+    }
+
+    /** The item's own name with its colours, or the material name of a plain vanilla item. */
+    public static Component name(ItemStack item) {
+        ItemMeta meta = item.getItemMeta();
+        if (meta != null && meta.hasDisplayName()) {
+            return meta.displayName();
+        }
+        if (meta != null && meta.hasItemName()) {
+            return meta.itemName();
+        }
+        StringBuilder name = new StringBuilder();
+        for (String word : item.getType().name().split("_")) {
+            name.append(name.isEmpty() ? "" : " ").append(word.charAt(0)).append(word.substring(1).toLowerCase(Locale.ROOT));
+        }
+        return Component.text(name.toString());
     }
 
     /** Gray glass and other GUI fillers: no visible name or lore. */

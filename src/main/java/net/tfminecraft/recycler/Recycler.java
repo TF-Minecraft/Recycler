@@ -15,6 +15,7 @@ import net.tfminecraft.recycler.manager.EscrowManager;
 import net.tfminecraft.recycler.manager.InventoryManager;
 import net.tfminecraft.recycler.manager.RecyclerManager;
 import net.tfminecraft.recycler.provider.RecycleProviderChain;
+import net.tfminecraft.tlibs.feedback.PluginMessages;
 
 /**
  * Station-based item recycling. See docs/ for design and implementation order.
@@ -23,6 +24,7 @@ public class Recycler extends JavaPlugin {
 
     public static Recycler plugin;
 
+    private PluginMessages messages;
     private final ConfigLoader configLoader = new ConfigLoader();
     private final GuiLoader guiLoader = new GuiLoader();
     private final RecipeLoader recipeLoader = new RecipeLoader();
@@ -37,6 +39,7 @@ public class Recycler extends JavaPlugin {
         plugin = this;
         createFolders();
         createConfigs();
+        messages = PluginMessages.load(this);
         if (!loadConfigs()) {
             getLogger().warning("Recycler loaded with config errors.");
         }
@@ -69,7 +72,12 @@ public class Recycler extends JavaPlugin {
     }
 
     public boolean reloadAll() {
+        messages.reload();
         return loadConfigs();
+    }
+
+    public PluginMessages getMessages() {
+        return messages;
     }
 
     public EscrowManager getEscrowManager() {
@@ -120,7 +128,6 @@ public class Recycler extends JavaPlugin {
     private void createConfigs() {
         String[] defaultFiles = {
             "config.yml",
-            "messages.yml",
             "gui.yml",
             "recipes/example.yml"
         };

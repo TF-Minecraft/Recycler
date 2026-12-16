@@ -13,12 +13,12 @@ import java.util.UUID;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
-import net.tfminecraft.recycler.Messages;
 import net.tfminecraft.recycler.Recycler;
 import net.tfminecraft.recycler.ownership.QueueIdentity;
 import net.tfminecraft.recycler.ownership.QueueJson;
 import net.tfminecraft.recycler.ownership.ReturnStore;
 import net.tfminecraft.recycler.ownership.InventoryCheckpoint;
+import net.tfminecraft.tlibs.feedback.MessageType;
 
 /** Character-addressed item property. Inventory intents are held across interruption. */
 public final class EscrowManager {
@@ -157,7 +157,7 @@ public final class EscrowManager {
                 InventoryCheckpoint.save(player);
                 int rest = remaining;
                 row = store().update(row, copy -> { copy.addProperty("remaining", rest); copy.addProperty("state", rest == 0 ? "delivered" : "pending"); });
-                if (notify) player.sendMessage(Messages.get("escrow.returned"));
+                if (notify) Recycler.plugin.getMessages().send(player, "escrow.returned", MessageType.INFO);
             }
         }
     }

@@ -15,7 +15,6 @@ class LoadersTest extends TestSupport {
   void configurationDefaultsOverridesAndInvalidRates() throws Exception {
     var loader = new ConfigLoader();
     var gui = new GuiLoader();
-    yaml("messages.yml", "hello: world");
     assertTrue(loader.loadSafe(yaml("empty.yml", "{}").toFile()));
     assertTrue(gui.loadSafe(dir.resolve("empty.yml").toFile()));
     for (String name : List.of("config.yml", "gui.yml"))
@@ -28,7 +27,6 @@ class LoadersTest extends TestSupport {
     assertEquals(.5, Cache.gunsReturnRate);
     assertEquals(.5, Cache.goldsmithReturnRate);
     assertEquals(1, Cache.recipeReturnRate);
-    assertEquals("world", Messages.get("hello"));
     assertFalse(loader.loadSafe(dir.resolve("missing").toFile()));
     assertFalse(gui.loadSafe(dir.resolve("missing").toFile()));
     assertFalse(loader.loadSafe(yaml("bad.yml", "bad: [").toFile()));
@@ -121,48 +119,6 @@ class LoadersTest extends TestSupport {
     assertEquals(4, Cache.artifactRarityReturns.get("common"));
     assertEquals(0, Cache.artifactMinMuffle);
     assertEquals(.5, Cache.artifactHuskFraction);
-  }
-
-  @Test
-  void messagesFallbackResourcesAndMalformedData() throws Exception {
-    var field = Messages.class.getDeclaredField("config");
-    field.setAccessible(true);
-    field.set(null, null);
-    assertEquals("missing", Messages.get("missing"));
-    Messages.load(dir.resolve("absent").toFile());
-    assertEquals("absent", Messages.get("absent"));
-    Messages.load(yaml("bad", "x: [").toFile());
-    Messages.load(yaml("good", "greet: hello").toFile());
-    assertEquals("hello", Messages.get("greet"));
-    Messages.loadFromResources();
-    assertEquals("hello", Messages.get("greet"));
-    when(plugin.getResource("messages.yml"))
-        .thenReturn(new ByteArrayInputStream("greet: bundled".getBytes()));
-    Messages.loadFromResources();
-    assertEquals("bundled", Messages.get("greet"));
-    when(plugin.getResource("messages.yml"))
-        .thenReturn(new ByteArrayInputStream("x: [".getBytes()));
-    Messages.loadFromResources();
-    assertEquals("bundled", Messages.get("greet"));
-  }
-
-  @Test
-  void messagesColorsListsAndBundledDefaults() throws Exception {
-    var field = Messages.class.getDeclaredField("config");
-    field.setAccessible(true);
-    field.set(null, null);
-    assertEquals(List.of(), Messages.getList("lines"));
-    when(plugin.getResource("messages.yml"))
-        .thenAnswer(x -> new ByteArrayInputStream("greet: '&aBundled'\nlines: [a, b]\n".getBytes()));
-    Messages.load(yaml("server.yml", "own: '&#FF0000Red #00ff00green &lbold'\nlines: '&7one'\n").toFile());
-    assertEquals("§x§F§F§0§0§0§0Red §x§0§0§f§f§0§0green §lbold", Messages.get("own"));
-    assertEquals("§aBundled", Messages.get("greet"));
-    assertEquals(List.of("§7one"), Messages.getList("lines"));
-    assertEquals(List.of(), Messages.getList("missing"));
-    Messages.load(yaml("empty.yml", "{}").toFile());
-    assertEquals(List.of("a", "b"), Messages.getList("lines"));
-    Messages.load(dir.resolve("absent.yml").toFile());
-    assertEquals("§aBundled", Messages.get("greet"));
   }
 
   @Test
@@ -268,31 +224,5 @@ recipes:
             new Class[] {String.class, String.class},
             null,
             null));
-  }
-
-  @Test
-  void messageResourceCloseFailureIsReportedWithoutDiscardingLoadedMessages() {
-    when(plugin.getResource("messages.yml"))
-        .thenReturn(
-            new ByteArrayInputStream("x: yes".getBytes()) {
-              public void close() throws IOException {
-                throw new IOException("close failed");
-              }
-            });
-    Messages.loadFromResources();
-    assertEquals("true", Messages.get("x"));
-  }
-
-  @Test
-  void resourceReadAndCloseErrorsAreBothHandled() {
-    var stream = mock(InputStream.class);
-    try {
-      when(stream.readAllBytes()).thenThrow(new IOException("read"));
-      doThrow(new IOException("close")).when(stream).close();
-    } catch (IOException ex) {
-      throw new AssertionError(ex);
-    }
-    when(plugin.getResource("messages.yml")).thenReturn(stream);
-    Messages.loadFromResources();
   }
 }

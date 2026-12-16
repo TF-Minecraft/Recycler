@@ -5,6 +5,7 @@ import static org.mockito.Mockito.*;
 import java.nio.file.*;
 import java.util.*;
 import net.tfminecraft.tlibs.TLibs;
+import net.tfminecraft.tlibs.feedback.*;
 import net.tfminecraft.tlibs.objects.api.ItemAPI;
 import org.bukkit.*;
 import org.bukkit.inventory.*;
@@ -17,6 +18,7 @@ class TestSupport {
   @TempDir Path dir;
   ServerMock server;
   Recycler plugin;
+  SentMessages sent;
   ItemAPI api;
   MockedStatic<TLibs> tlibs;
   MockedStatic<net.tfminecraft.recycler.ownership.InventoryCheckpoint> inventoryCheckpoint;
@@ -45,6 +47,8 @@ class TestSupport {
     when(plugin.getLogger()).thenReturn(java.util.logging.Logger.getAnonymousLogger());
     when(plugin.getDataFolder()).thenReturn(dir.toFile());
     when(plugin.getServer()).thenReturn(server);
+    when(plugin.getMessages()).thenReturn(PluginMessages.bundled(Recycler.class));
+    sent = SentMessages.record();
     when(plugin.isEnabled()).thenReturn(true);
     when(plugin.getName()).thenReturn("Recycler");
     when(plugin.getPluginLoader()).thenReturn(MockBukkit.createMockPlugin("RecyclerFixture").getPluginLoader());
@@ -77,6 +81,7 @@ class TestSupport {
 
   @AfterEach
   void baseCleanup() throws Exception {
+    sent.close();
     tlibs.close();
     inventoryCheckpoint.close();
     MockBukkit.unmock();

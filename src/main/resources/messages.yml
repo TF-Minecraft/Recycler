@@ -1,30 +1,61 @@
-# All text the plugin shows players.
-# Supports & color codes and hex colors (&#RRGGBB or #RRGGBB).
-# Keys missing from this file use the plugin's built-in text.
-
-reload:
-  success: "&a[Recycler] Reloaded configs."
-  failed: "&c[Recycler] Reload failed - check console."
+# Every text the plugin shows. A server changes one by putting its key in plugins/Recycler/messages.yml.
+# A text can also be a section with type, text, channel, sound and prefix. Set a text to "" to stop sending it.
+# Colours, types and the tags below come from plugins/TLibs/message-style.yml.
 
 station:
-  not_recyclable: "&cThat item cannot be recycled here."
-  blocked: "&cThat item cannot be deposited here."
-  zero_yield: "&cNothing would be returned from recycling this item."
-  recycled: "&aRecycling complete."
+  # The station plays its own sounds for a refused item (effects.input_reject in config.yml).
+  not_recyclable: { text: "That item can't be recycled here.", sound: none }
+  blocked: { text: "That item can't be placed in the station.", sound: none }
+  zero_yield: { text: "Recycling this item would return nothing.", sound: none }
+  recycled: "Recycling complete."
+  no_character: "<denied>No character</denied><bar>Choose a living character to use this station"
+  # Floats above each returned item.
+  result: "<val>{amount}x {item}"
+
+# Something went wrong while saving. The item stays stored with the character that placed it.
+storage:
+  unreadable: "Your item is stored, but the station can't show it. Please tell staff."
+  not_recycled: "Something went wrong and your item was not recycled. It is still stored. Please tell staff."
+  not_placed: "Something went wrong while placing your item. Please tell staff before you try again."
 
 escrow:
-  returned: "&7Your item was returned from the recycling station."
+  returned: "Your item was returned from the recycling station."
+
+menu:
+  title: "Recycling Station"
 
 preview:
-  # Lore added under the item's own lore on each possible alloy scrap return.
+  # Lines added under the item's own lore on each possible alloy scrap return. Only shown in the menu.
   # The stack shown is the most that can come back; on confirm each unit rolls
   # on its own, and a failed roll still uses up the scrap.
-  # %item%   = the material's own name, in its own color
-  #            (put a color after it, or its color runs on)
-  # %chance% = chance for each unit to come back, e.g. 50%
-  # %amount% = most units that can come back (the stack shown stops at 64)
-  # Use [] to add no lore.
+  # {item}   = the material's own name, in its own colour
+  # {chance} = chance for each unit to come back, e.g. 50%
+  # {amount} = most units that can come back (the stack shown stops at 64)
+  # Use [] to add no lines.
   scrap_chance:
     - ""
-    - "&7Each %item% &7has a &#f0c75e%chance% &7chance"
-    - "&7to be recovered &8(up to %amount%)"
+    - "Each <val>{item}</val> has a <val>{chance}</val> chance"
+    - "to be recovered <muted>(up to {amount})"
+
+# Staff only.
+reload:
+  success: "Settings reloaded."
+  failed: "<error>Reload failed.</error> Check the console."
+
+command:
+  usage:
+    - "<accent>/recycler reload"
+    - "<accent>/recycler escrow list"
+    - "<accent>/recycler escrow return <player>"
+  unknown: "Unknown subcommand. Use <accent>reload</accent> or <accent>escrow</accent>."
+  escrow_usage:
+    - "<accent>/recycler escrow list"
+    - "<accent>/recycler escrow return <player>"
+  escrow_unknown: "Unknown escrow subcommand. Use <accent>list</accent> or <accent>return</accent>."
+  return_usage: "Usage: <accent>/recycler escrow return <player>"
+  queues: "Character queues:"
+  queue: "<bullet>{queue}"
+  return_requested: "Requested a return for the current character of <val>{player}</val>. Anything that doesn't fit or is held stays queued."
+  return_nothing: "Nothing is waiting for <val>{player}</val>."
+  return_offline: "<val>{player}</val> is offline. Their items are returned once the living character that owns them is played."
+  return_unknown: "No online player or waiting return found for <val>{player}</val>."
